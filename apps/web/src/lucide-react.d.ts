@@ -2,6 +2,7 @@ declare module 'lucide-react' {
   import type { ComponentType, SVGProps } from 'react';
 
   type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+  export const ArrowLeft: ComponentType<IconProps>;
   export const ArrowRight: ComponentType<IconProps>;
   export const BriefcaseBusiness: ComponentType<IconProps>;
   export const Check: ComponentType<IconProps>;
@@ -9,7 +10,10 @@ declare module 'lucide-react' {
   export const Sparkles: ComponentType<IconProps>;
   export const LayoutDashboard: ComponentType<IconProps>;
   export const UserRound: ComponentType<IconProps>;
+  export const FileCheck2: ComponentType<IconProps>;
+  export const FileSearch: ComponentType<IconProps>;
   export const FileText: ComponentType<IconProps>;
+  export const FolderOpen: ComponentType<IconProps>;
   export const Bookmark: ComponentType<IconProps>;
   export const ClipboardList: ComponentType<IconProps>;
   export const CalendarDays: ComponentType<IconProps>;
@@ -18,7 +22,9 @@ declare module 'lucide-react' {
   export const Building2: ComponentType<IconProps>;
   export const ChartNoAxesCombined: ComponentType<IconProps>;
   export const Users: ComponentType<IconProps>;
+  export const ListChecks: ComponentType<IconProps>;
   export const LogOut: ComponentType<IconProps>;
+  export const Minus: ComponentType<IconProps>;
   export const Plus: ComponentType<IconProps>;
   export const Filter: ComponentType<IconProps>;
   export const MapPin: ComponentType<IconProps>;
