@@ -1,0 +1,17 @@
+{
+  "name": "hireai",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/web", "apps/api", "packages/shared"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev --prefix apps/api\" \"npm run dev --prefix apps/web\"",
+    "build": "npm run build --prefix packages/shared && npm run build --prefix apps/api && npm run build --prefix apps/web",
+    "typecheck": "npm run typecheck --prefix packages/shared && npm run typecheck --prefix apps/api && npm run typecheck --prefix apps/web",
+    "test": "npm run test --prefix apps/api"
+  },
+  "devDependencies": { "concurrently": "^9.1.2", "typescript": "^5.7.3" },
+  "overrides": {
+    "esbuild": "0.25.12",
+    "@esbuild/win32-x64": "0.25.12"
+  }
+}
