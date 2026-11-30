@@ -41,7 +41,9 @@ applicationsRouter.get('/:applicationId', requireAuth, async (request: AuthReque
   try {
     const app = await ApplicationModel.findById(request.params.applicationId).populate('jobId').populate('candidateId', 'fullName headline location skills experienceLevel').populate('resumeId', 'originalName status parsedData').lean();
     if (!app) { sendError(response, 404, 'APPLICATION_NOT_FOUND', 'Application not found.'); return; }
-    const allowed = request.user!.role === 'candidate' ? String(app.candidateId._id) === request.user!.id : request.user!.role === 'admin' || await JobModel.exists({ _id: (app.jobId as unknown as { _id: string })._id, recruiterId: request.user!.id });
+    const allowed = request.user!.role === 'candidate'
+      ? Boolean(app.candidateId && String(app.candidateId._id) === request.user!.id)
+      : request.user!.role === 'admin' || Boolean(app.jobId && await JobModel.exists({ _id: (app.jobId as unknown as { _id: string })._id, recruiterId: request.user!.id }));
     if (!allowed) { sendError(response, 403, 'FORBIDDEN', 'You cannot access this application.'); return; }
     if (request.user!.role === 'candidate') { const { candidateId: _candidate, ...publicApp } = app; response.json({ data: publicApp }); return; }
     const notes = await RecruiterNoteModel.find({ applicationId: app._id }).populate('recruiterId', 'fullName').sort({ createdAt: -1 }).lean();
@@ -64,6 +66,16 @@ recruiterRouter.get('/jobs', requireAuth, allowRoles('recruiter'), async (reques
   try {
     const jobs = await JobModel.find({ recruiterId: request.user!.id }).sort({ createdAt: -1 }).lean();
     response.json({ data: jobs });
+  } catch (error) {
+    next(error);
+  }
+});
+
+recruiterRouter.get('/jobs/:jobId', requireAuth, allowRoles('recruiter'), async (request: AuthRequest, response, next) => {
+  try {
+    const job = await JobModel.findOne({ _id: request.params.jobId, recruiterId: request.user!.id }).lean();
+    if (!job) { sendError(response, 404, 'JOB_NOT_FOUND', 'Job listing not found.'); return; }
+    response.json({ data: job });
   } catch (error) {
     next(error);
   }

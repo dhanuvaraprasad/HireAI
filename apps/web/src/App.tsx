@@ -91,6 +91,7 @@ type Job = {
   salaryMin?: number;
   salaryMax?: number;
   currency?: string;
+  benefits?: string[];
   requiredSkills: string[];
   preferredSkills: string[];
   status: string;
@@ -451,6 +452,7 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { login, register, user } = useAuth();
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const schema =
     mode === 'register'
@@ -473,10 +475,11 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         : { email: '', password: '' },
   });
 
-  if (user) return <Navigate to={`/${user.role}/dashboard`} replace />;
+  if (user && !submitted) return <Navigate to={`/${user.role}/dashboard`} replace />;
 
   const submit = form.handleSubmit(async (values: any) => {
     setBusy(true);
+    setSubmitted(true);
     try {
       if (mode === 'login') {
         await login(values.email, values.password);
@@ -498,6 +501,7 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         }
       }
     } catch (error) {
+      setSubmitted(false);
       toast.error(error instanceof Error ? error.message : 'Could not sign in');
     } finally {
       setBusy(false);
@@ -1270,26 +1274,36 @@ function JobDetail() {
 
 function MatchInsight({ jobId }: { jobId: string }) {
   const [open, setOpen] = useState(false);
-  const query = useData<{
-    score: number;
-    explanation: string;
-    requiredMatched: string[];
-    requiredNotIdentified: string[];
-    components: Record<string, number>;
-    advisory: boolean;
-  }>(['match', jobId], `/ai/jobs/${jobId}/match`, open);
+  const query = useQuery({
+    queryKey: ['match', jobId],
+    queryFn: () =>
+      api<{
+        score: number;
+        explanation: string;
+        requiredMatched: string[];
+        requiredNotIdentified: string[];
+        components: Record<string, number>;
+        advisory: boolean;
+      }>(`/ai/jobs/${jobId}/match`, { method: 'POST' }),
+    enabled: open,
+  });
 
-  const gaps = useData<{
-    matchingSkills: string[];
-    requiredNotIdentified: string[];
-    preferredNotIdentified: string[];
-    recommendations: Array<{
-      skill: string;
-      learningTopics: string[];
-      projectIdea: string;
-    }>;
-    relatedTechnologies: string[];
-  }>(['skill-gaps', jobId], `/ai/jobs/${jobId}/skill-gaps`, open);
+  const gaps = useQuery({
+    queryKey: ['skill-gaps', jobId],
+    queryFn: () =>
+      api<{
+        matchingSkills: string[];
+        requiredNotIdentified: string[];
+        preferredNotIdentified: string[];
+        recommendations: Array<{
+          skill: string;
+          learningTopics: string[];
+          projectIdea: string;
+        }>;
+        relatedTechnologies: string[];
+      }>(`/ai/jobs/${jobId}/skill-gaps`, { method: 'POST' }),
+    enabled: open,
+  });
 
   return (
     <div className="match-insight">
@@ -1311,19 +1325,19 @@ function MatchInsight({ jobId }: { jobId: string }) {
               <small>Advisory score based on profile evidence, not a hiring probability</small>
 
               <div className="skill-chips insight-skills">
-                {query.data.requiredMatched.map((skill) => (
-                  <span key={skill}>Matched · {skill}</span>
+                {query.data.requiredMatched.map((skill, idx) => (
+                  <span key={`matched-${skill}-${idx}`}>Matched · {skill}</span>
                 ))}
-                {query.data.requiredNotIdentified.map((skill) => (
-                  <span key={skill}>Missing · {skill}</span>
+                {query.data.requiredNotIdentified.map((skill, idx) => (
+                  <span key={`missing-${skill}-${idx}`}>Missing · {skill}</span>
                 ))}
               </div>
 
               {gaps.data && gaps.data.recommendations.length > 0 && (
                 <div className="gap-list">
                   <b>Skill gap notes</b>
-                  {gaps.data.recommendations.map((item) => (
-                    <p key={item.skill}>
+                  {gaps.data.recommendations.map((item, idx) => (
+                    <p key={`gap-${item.skill}-${idx}`}>
                       <strong>{item.skill}</strong> — {item.learningTopics.join(', ')}. Project:{' '}
                       {item.projectIdea}
                     </p>
@@ -2484,7 +2498,7 @@ type JobValues = z.infer<typeof jobSchema>;
 function JobEditor({ edit = false }: { edit?: boolean }) {
   const { id } = useParams();
   const nav = useNavigate();
-  const q = useData<Job>(['edit-job', id], '/jobs/' + id, edit);
+  const q = useData<Job>(['edit-job', id], '/recruiter/jobs/' + id, edit);
   const form = useForm<JobValues>({
     resolver: zodResolver(jobSchema),
     values:
@@ -2503,7 +2517,7 @@ function JobEditor({ edit = false }: { edit?: boolean }) {
             currency: q.data.currency ?? 'USD',
             responsibilities: q.data.responsibilities?.join('\n') ?? '',
             qualifications: q.data.qualifications?.join('\n') ?? '',
-            benefits: '',
+            benefits: q.data.benefits?.join('\n') ?? '',
             status: q.data.status === 'published' ? 'published' : 'draft',
           }
         : undefined,
@@ -2853,7 +2867,7 @@ function Applicants() {
                   </td>
                   <td>
                     <select
-                      defaultValue=""
+                      value=""
                       aria-label={`Move ${a.candidateId?.fullName ?? 'candidate'} stage`}
                       onChange={(e) => {
                         if (e.target.value) {
@@ -3807,8 +3821,10 @@ function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {q.data.data.map((u) => (
-                <tr key={u.id}>
+              {q.data.data.map((u) => {
+                const userId = u.id ?? (u as User & { _id?: string })._id ?? '';
+                return (
+                <tr key={userId}>
                   <td>{u.fullName}</td>
                   <td>{u.email}</td>
                   <td>{u.role}</td>
@@ -3821,7 +3837,7 @@ function AdminUsers() {
                       className="secondary-button"
                       onClick={() =>
                         update.mutate({
-                          id: u.id,
+                          id: userId,
                           status: u.status === 'active' ? 'suspended' : 'active',
                         })
                       }
@@ -3830,7 +3846,8 @@ function AdminUsers() {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
